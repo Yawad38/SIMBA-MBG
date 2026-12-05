@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+.env*
+!.env.example
+cv-service/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+/docs/
+/design dari stich/
+/stitch_simba_mbg_mobile_presensi.zip
+/SDAM-Projek-upload.zip

@@ -1,0 +1,310 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PUBLIC
+  HOMEROOM_TEACHER
+  SCHOOL
+  SPPG
+  BGN
+  SYSTEM
+}
+
+enum AttendanceStatus {
+  QUEUED
+  PROCESSING
+  NEEDS_REVIEW
+  VERIFIED
+  FAILED
+  SUPERSEDED
+}
+
+enum AttendanceResult {
+  PRESENT
+  SICK
+  EXCUSED
+  ABSENT
+  UNKNOWN
+  PENDING_REVIEW
+}
+
+enum AttendanceMethod {
+  SIMULATED
+  MANUAL
+  SYSTEM
+}
+
+enum PortionSource {
+  ATTENDANCE
+  NO_ATTENDANCE
+  HISTORICAL_ESTIMATE
+}
+
+enum DeliveryStatus {
+  DRAFT
+  SENT
+  RECEIVED
+  CANCELED
+}
+
+model Region {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  name      String
+  level     String
+  parentId  String?
+  parent    Region?   @relation("RegionParent", fields: [parentId], references: [id])
+  children  Region[]  @relation("RegionParent")
+  schools   School[]
+  sppgs     Sppg[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model Sppg {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  name      String
+  regionId  String
+  region    Region    @relation(fields: [regionId], references: [id])
+  phone     String?
+  isActive  Boolean   @default(true)
+  schools   School[]
+  users     User[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+}
+
+model School {
+  id                String            @id @default(uuid())
+  code              String            @unique
+  npsn              String            @unique
+  name              String
+  regionId          String
+  region            Region            @relation(fields: [regionId], references: [id])
+  sppgId            String?
+  sppg              Sppg?             @relation(fields: [sppgId], references: [id])
+  quota             Int
+  isActive          Boolean           @default(true)
+  users             User[]
+  classes           Class[]
+  students          Student[]
+  attendanceBatches AttendanceBatch[]
+  dailyPortions     DailyPortion[]
+  deliveries        Delivery[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+}
+
+model AcademicYear {
+  id        String   @id @default(uuid())
+  name      String
+  semester  String
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(true)
+  classes   Class[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Class {
+  id                String            @id @default(uuid())
+  code              String            @unique
+  schoolId          String
+  school            School            @relation(fields: [schoolId], references: [id])
+  academicYearId    String
+  academicYear      AcademicYear      @relation(fields: [academicYearId], references: [id])
+  name              String
+  gradeLevel        Int
+  homeroomTeacherId String?
+  homeroomTeacher   User?             @relation("HomeroomClasses", fields: [homeroomTeacherId], references: [id])
+  students          Student[]
+  attendanceBatches AttendanceBatch[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+}
+
+model User {
+  id                String            @id @default(uuid())
+  identifier        String            @unique
+  email             String            @unique
+  fullName          String
+  passwordHash      String
+  role              Role
+  schoolId          String?
+  school            School?           @relation(fields: [schoolId], references: [id])
+  sppgId            String?
+  sppg              Sppg?             @relation(fields: [sppgId], references: [id])
+  isActive          Boolean           @default(true)
+  homeroomClasses   Class[]           @relation("HomeroomClasses")
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  attendanceUploads AttendanceBatch[] @relation("AttendanceUploader")
+  attendanceReviews AttendanceBatch[] @relation("AttendanceReviewer")
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  deletedAt         DateTime?
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  csrfHash  String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Student {
+  id                String             @id @default(uuid())
+  nisn              String             @unique
+  fullName          String
+  schoolId          String
+  school            School             @relation(fields: [schoolId], references: [id])
+  classId           String
+  class             Class              @relation(fields: [classId], references: [id])
+  desil             Int
+  eligibilityStatus String
+  isActive          Boolean            @default(true)
+  attendanceRecords AttendanceRecord[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  deletedAt         DateTime?
+
+  @@index([schoolId, classId])
+}
+
+model AttendanceBatch {
+  id                 String             @id @default(uuid())
+  code               String             @unique
+  classId            String
+  class              Class              @relation(fields: [classId], references: [id])
+  schoolId           String
+  school             School             @relation(fields: [schoolId], references: [id])
+  attendanceDate     DateTime
+  photoTakenAt       DateTime?
+  status             AttendanceStatus
+  totalFacesDetected Int                @default(0)
+  totalMatched       Int                @default(0)
+  totalUnidentified  Int                @default(0)
+  modelName          String?
+  modelVersion       String?
+  faceDetections     Json?
+  simulation         Boolean            @default(false)
+  uploadedById       String
+  uploadedBy         User               @relation("AttendanceUploader", fields: [uploadedById], references: [id])
+  reviewedById       String?
+  reviewedBy         User?              @relation("AttendanceReviewer", fields: [reviewedById], references: [id])
+  records            AttendanceRecord[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@unique([classId, attendanceDate])
+  @@index([schoolId, attendanceDate])
+}
+
+model AttendanceRecord {
+  id           String           @id @default(uuid())
+  batchId      String
+  batch        AttendanceBatch  @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      Student          @relation(fields: [studentId], references: [id])
+  status       AttendanceResult
+  method       AttendanceMethod
+  faceIndex    Int?
+  similarity   Decimal?         @db.Decimal(5, 4)
+  margin       Decimal?         @db.Decimal(5, 4)
+  note         String?
+  verifiedById String?
+  verifiedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([batchId, studentId])
+  @@unique([batchId, faceIndex])
+}
+
+model DailyPortion {
+  id                String        @id @default(uuid())
+  schoolId          String
+  school            School        @relation(fields: [schoolId], references: [id])
+  attendanceDate    DateTime
+  targetPortions    Int
+  realPortions      Int
+  bufferPortions    Int           @default(0)
+  bufferRate        Decimal       @default(0) @db.Decimal(5, 4)
+  totalPortions     Int
+  calculationSource PortionSource
+  lockedAt          DateTime?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([schoolId, attendanceDate])
+  @@index([attendanceDate])
+}
+
+model Delivery {
+  id             String         @id @default(uuid())
+  code           String         @unique
+  schoolId       String
+  school         School         @relation(fields: [schoolId], references: [id])
+  attendanceDate DateTime
+  status         DeliveryStatus
+  portions       Int
+  courier        String?
+  vehiclePlate   String?
+  departedAt     DateTime?
+  receivedAt     DateTime?
+  receiverName   String?
+  proofSha256    String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([schoolId, attendanceDate])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  before     Json?
+  after      Json?
+  requestId  String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  key         String
+  scope       String
+  payloadHash String
+  statusCode  Int
+  response    Json
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  @@unique([key, scope])
+  @@index([expiresAt])
+}

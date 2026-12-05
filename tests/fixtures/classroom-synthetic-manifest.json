@@ -1,0 +1,25 @@
+{
+  "image": "cv-service/samples/classroom-synthetic.jpg",
+  "grid": {
+    "columns": 4,
+    "rows": 3,
+    "cell_width": 180,
+    "cell_height": 180,
+    "margin_x": 40,
+    "margin_y": 60
+  },
+  "tile_students": [
+    { "tile": 1, "nisn": "9000000001" },
+    { "tile": 2, "nisn": "9000000002" },
+    { "tile": 3, "nisn": "9000000003" },
+    { "tile": 4, "nisn": "9000000004" },
+    { "tile": 5, "nisn": "9000000005" },
+    { "tile": 6, "nisn": "9000000006" },
+    { "tile": 7, "nisn": "9000000013" },
+    { "tile": 8, "nisn": "9000000014" },
+    { "tile": 9, "nisn": "9000000015" },
+    { "tile": 10, "nisn": "9000000016" },
+    { "tile": 11, "nisn": "9000000017" },
+    { "tile": 12, "nisn": "9000000018" }
+  ]
+}
